@@ -1,8 +1,8 @@
 <?xml version="1.0"?>
 <Container version="2">
   <Name>unraid-smb-password-portal</Name>
-  <Repository>bmmbmm01/unraid-smb-password-portal:latest</Repository>
-  <Registry>https://hub.docker.com/r/bmmbmm01/unraid-smb-password-portal</Registry>
+  <Repository>ghcr.io/bmartino1/smb-password-portal:latest</Repository>
+  <Registry>https://github.com/bmartino1/smb-password-portal/pkgs/container/smb-password-portal</Registry>
   <Network>host</Network>
   <MyIP/>
   <MyMAC/>
