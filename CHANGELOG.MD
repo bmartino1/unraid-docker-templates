@@ -2,6 +2,10 @@
 
 All major changes to this project will be documented here.
 
+## 2026-11-29
+- Updated Samba template to a GHCR Docker image for GitHub Workflows automations for CVE updates to Python and samba.
+
+
 ## 2026-11-01
 - Minor Updates to repo all around... no xml edits were made added compose files...
 
