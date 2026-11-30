@@ -11,7 +11,7 @@
   <Support>https://forums.unraid.net/topic/198949-support-samba-web-portal/</Support>
   <Project>https://github.com/bmartino1/smb-password-portal</Project>
   <ReadMe/>
-  <Overview>Non-admin website for admins to direct end-users for there account password change. An end user can then non-admin change of there share network passwords...&#13;
+  <Overview>Non-admin website for admins to direct end-users for their account password change. An end user can then non-admin change their shared network passwords...&#13;
 &#13;
 Simple web UI for changing an SMB password&#13;
 Users enter:&#13;
