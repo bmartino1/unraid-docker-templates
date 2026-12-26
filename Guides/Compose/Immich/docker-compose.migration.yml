@@ -7,8 +7,8 @@
 
 name: immich
 
-# STORAGE: see the named volumes at the bottom of this file.
-# Set their host paths in .env; keep the container mount targets unchanged.
+# STORAGE: edit the host directory variables in .env, not the mount targets.
+# Direct bind mounts keep persistent data outside Docker's named-volume store.
 
 services:
   immich-server:
@@ -18,8 +18,10 @@ services:
     #   file: hwaccel.transcoding.yml
     #   service: cpu
     volumes:
-      - immich-photos:/data
-      - server-cache:/cache
+      # Change media storage via UPLOAD_LOCATION in .env.
+      - ${UPLOAD_LOCATION:?Set UPLOAD_LOCATION in .env}:/data
+      # Change server cache via SERVER_CACHE_LOCATION in .env.
+      - ${SERVER_CACHE_LOCATION:?Set SERVER_CACHE_LOCATION in .env}:/cache
       - /etc/localtime:/etc/localtime:ro
     env_file:
       - .env
@@ -52,7 +54,8 @@ services:
     container_name: immich_machine_learning
     image: ghcr.io/immich-app/immich-machine-learning:${IMMICH_VERSION:-v4}
     volumes:
-      - model-cache:/cache
+      # Change ML cache via ML_CACHE_LOCATION in .env.
+      - ${ML_CACHE_LOCATION:?Set ML_CACHE_LOCATION in .env}:/cache
     env_file:
       - .env
     restart: always
@@ -76,7 +79,8 @@ services:
     container_name: immich_redis
     image: docker.io/valkey/valkey:9@sha256:1789cb9924bde095461d6d1f4543deefa5929aaff7808a86f4b8f0f275a60b91
     volumes:
-      - redis-data:/data
+      # Change Valkey data via REDIS_DATA_LOCATION in .env.
+      - ${REDIS_DATA_LOCATION:?Set REDIS_DATA_LOCATION in .env}:/data
     healthcheck:
       test: ["CMD-SHELL", "redis-cli ping | grep -q PONG || exit 1"]
     restart: always
@@ -108,9 +112,11 @@ services:
       PGDATAOLD: ${PGDATAOLD:?Set the verified source cluster path}
       # Do not force PGDATA to the old cluster root.
     volumes:
-      # Legacy-compatible layout: both database clusters live in postgres-data.
-      - postgres-parent:/var/lib/postgresql
-      - postgres-data:/var/lib/postgresql/data
+      # PostgreSQL parent mount avoids an anonymous volume from the image.
+      - ${DB_PARENT_LOCATION:?Set DB_PARENT_LOCATION in .env}:/var/lib/postgresql
+      # Preserve the legacy database directory. Immich selects versioned PGDATA.
+      # Change host storage via DB_DATA_LOCATION in .env, not the target below.
+      - ${DB_DATA_LOCATION:?Set DB_DATA_LOCATION in .env}:/var/lib/postgresql/data
     restart: 'no'
     healthcheck:
       disable: false
@@ -135,50 +141,3 @@ networks:
       config:
         - subnet: 172.19.0.0/16
           gateway: 172.19.0.1
-
-# Persistent storage: change the host directories in .env, not the service mounts.
-# These local named volumes bind to your Unraid shares / local pool directories.
-# Pre-create and verify the directories. Existing named volumes retain their original
-# driver options; see PostgreSQL-Migration.md BEFORE changing a backing path.
-volumes:
-  model-cache:
-    driver: local
-    driver_opts:
-      type: none
-      device: ${ML_CACHE_LOCATION:?Set ML_CACHE_LOCATION in .env}
-      o: bind
-
-  immich-photos:
-    driver: local
-    driver_opts:
-      type: none
-      device: ${UPLOAD_LOCATION:?Set UPLOAD_LOCATION in .env}
-      o: bind
-
-  postgres-data:
-    driver: local
-    driver_opts:
-      type: none
-      device: ${DB_DATA_LOCATION:?Set DB_DATA_LOCATION in .env}
-      o: bind
-
-  redis-data:
-    driver: local
-    driver_opts:
-      type: none
-      device: ${REDIS_DATA_LOCATION:?Set REDIS_DATA_LOCATION in .env}
-      o: bind
-
-  server-cache:
-    driver: local
-    driver_opts:
-      type: none
-      device: ${SERVER_CACHE_LOCATION:?Set SERVER_CACHE_LOCATION in .env}
-      o: bind
-
-  postgres-parent:
-    driver: local
-    driver_opts:
-      type: none
-      device: ${DB_PARENT_LOCATION:?Set DB_PARENT_LOCATION in .env}
-      o: bind
