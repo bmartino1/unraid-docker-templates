@@ -1,0 +1,142 @@
+# TEMPORARY MIGRATION ONLY: PostgreSQL 14–18 to 19. Never use for fresh installs.
+# Stop old stack, verify source cluster and backup; start database only:
+# docker compose -f docker-compose.migration.yml up -d --no-deps database
+# Preserve the same host mounts and project. Read PostgreSQL-Migration.md.
+# Existing installs: read PostgreSQL-Migration.md before replacing any mounts or images.
+# Review upstream release compose: https://github.com/immich-app/immich/releases/latest/download/docker-compose.yml
+
+name: immich
+
+services:
+  immich-server:
+    container_name: immich_server
+    image: ghcr.io/immich-app/immich-server:${IMMICH_VERSION:-v4}
+    # extends:
+    #   file: hwaccel.transcoding.yml
+    #   service: cpu
+    volumes:
+      - ${UPLOAD_LOCATION:?Set UPLOAD_LOCATION}:/data
+      - ${SERVER_CACHE_LOCATION:?Set SERVER_CACHE_LOCATION}:/cache
+      - /etc/localtime:/etc/localtime:ro
+    env_file:
+      - .env
+    ports:
+      - '2283:2283'
+    depends_on:
+      redis:
+        condition: service_healthy
+      database:
+        condition: service_healthy
+    restart: always
+    healthcheck:
+      disable: false
+    networks:
+      immich-net:
+        ipv4_address: 172.19.0.10
+    logging:
+      driver: local
+      options:
+        max-size: '10m'
+        max-file: '3'
+    labels:
+      com.centurylinklabs.watchtower.enable: 'false'
+      net.unraid.docker.icon: 'https://raw.githubusercontent.com/imagegenius/templates/main/unraid/img/immich.png'
+      net.unraid.docker.webui: http://[IP]:[PORT:2283]
+      folder.view: immich
+      net.unraid.docker.managed: 'composeman'
+
+  immich-machine-learning:
+    container_name: immich_machine_learning
+    image: ghcr.io/immich-app/immich-machine-learning:${IMMICH_VERSION:-v4}
+    volumes:
+      - ${ML_CACHE_LOCATION:?Set ML_CACHE_LOCATION}:/cache
+    env_file:
+      - .env
+    restart: always
+    healthcheck:
+      disable: false
+    networks:
+      immich-net:
+        ipv4_address: 172.19.0.11
+    logging:
+      driver: local
+      options:
+        max-size: '10m'
+        max-file: '3'
+    labels:
+      com.centurylinklabs.watchtower.enable: 'false'
+      net.unraid.docker.icon: 'https://raw.githubusercontent.com/imagegenius/templates/main/unraid/img/immich.png'
+      folder.view: immich
+      net.unraid.docker.managed: 'composeman'
+
+  redis:
+    container_name: immich_redis
+    image: docker.io/valkey/valkey:9@sha256:1789cb9924bde095461d6d1f4543deefa5929aaff7808a86f4b8f0f275a60b91
+    volumes:
+      - ${REDIS_DATA_LOCATION:?Set REDIS_DATA_LOCATION}:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG || exit 1"]
+    restart: always
+    networks:
+      immich-net:
+        ipv4_address: 172.19.0.12
+    logging:
+      driver: local
+      options:
+        max-size: '10m'
+        max-file: '3'
+    labels:
+      com.centurylinklabs.watchtower.enable: 'false'
+      net.unraid.docker.icon: 'https://raw.githubusercontent.com/A75G/docker-templates/master/templates/icons/redis.png'
+      folder.view: immich
+      net.unraid.docker.managed: 'composeman'
+
+  database:
+    container_name: immich_postgres
+    image: ghcr.io/immich-app/postgres:19-vectorchord1.5.0-upgrade
+    shm_size: 128m
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set the existing or new database password}
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_DB: ${DB_DATABASE_NAME}
+      POSTGRES_INITDB_ARGS: '--data-checksums'
+      DB_STORAGE_TYPE: ${DB_STORAGE_TYPE:-SSD}
+      # Explicit source prevents accidental initialization if source is missing.
+      PGDATAOLD: ${PGDATAOLD:?Set the verified source cluster path}
+      # Do not force PGDATA to the old cluster root.
+    volumes:
+      - type: bind
+        source: ${DB_PARENT_LOCATION:?Set DB_PARENT_LOCATION}
+        target: /var/lib/postgresql
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${DB_DATA_LOCATION:?Set DB_DATA_LOCATION}
+        target: /var/lib/postgresql/data
+        bind:
+          create_host_path: false
+    restart: 'no'
+    healthcheck:
+      disable: false
+    networks:
+      immich-net:
+        ipv4_address: 172.19.0.13
+    logging:
+      driver: local
+      options:
+        max-size: '10m'
+        max-file: '3'
+    labels:
+      com.centurylinklabs.watchtower.enable: 'false'
+      net.unraid.docker.icon: 'https://raw.githubusercontent.com/A75G/docker-templates/master/templates/icons/postgres.png'
+      folder.view: immich
+      net.unraid.docker.managed: 'composeman'
+
+networks:
+  immich-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.19.0.0/16
+          gateway: 172.19.0.1
+

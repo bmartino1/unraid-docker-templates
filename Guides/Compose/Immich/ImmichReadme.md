@@ -1,6 +1,9 @@
-# Immich on Unraid — Docker Compose Setup
+# Immich v4 on Unraid — Docker Compose Setup
 
-How to install [Immich](https://immich.app/) on Unraid via the Docker Compose plugin.
+How to install [Immich](https://immich.app/) v4 on Unraid via the Docker Compose plugin. Updated December 26, 2026.
+
+> [!IMPORTANT]
+> Existing installations must read [PostgreSQL-Migration.md](PostgreSQL-Migration.md) before changing images or mounts. The production example is for fresh installations or a verified PG19 migration. Do not deploy it over an older database. For migration use [docker-compose.migration.yml](docker-compose.migration.yml) after checking your exact existing paths and credentials.
 
 - **Web version of this guide**: [bmartino1.weebly.com/immich-on-unraid-docker-compose-guide](https://bmartino1.weebly.com/immich-on-unraid-docker-compose-guide.html)
 - **Unraid Forum Support**: [Immich Docker — Self-Hosted Google Photos Setup](https://forums.unraid.net/topic/146106-immich-docker-self-hosted-google-photos-setup)
@@ -24,15 +27,12 @@ How to install [Immich](https://immich.app/) on Unraid via the Docker Compose pl
 Create these ahead of time for stack + data paths:
 
 ```bash
-# Pre-create Unraid folders for the Immich stack
-mkdir -p /mnt/user/appdata/immich/{config,database/postgres,database/redis,photos}
+# Fresh installation example ONLY. Choose your actual pool name and paths first.
+mkdir -p /mnt/user/appdata/immich/photos
+mkdir -p /mnt/cache/appdata/immich/{config,server-cache,database/postgres,database/postgres-parent,database/redis}
 ```
 
-Resulting structure:
-- `/mnt/user/appdata/immich/config/`
-- `/mnt/user/appdata/immich/database/postgres/`
-- `/mnt/user/appdata/immich/database/redis/`
-- `/mnt/user/appdata/immich/photos/`
+Database storage must be a direct local Linux filesystem path; `/mnt/user` may be FUSE and rejected. `cache` is an example pool name. Configure the appdata share to stay on the selected pool. Existing installations must preserve and verify their actual data locations (including named volume backing paths); do not create fresh directories in place of old data. The separate PostgreSQL parent directory prevents an anonymous volume for this legacy bind layout.
 
 ---
 
@@ -59,36 +59,45 @@ Resulting structure:
 **Source file**: [docker-compose.yml on GitHub](https://raw.githubusercontent.com/bmartino1/unraid-docker-templates/refs/heads/main/Guides/Compose/Immich/docker-compose.yml)
 
 ```yaml
-# Always use the compose file from the current release:
-# https://github.com/immich-app/immich/releases/latest/download/docker-compose.yml
-# Main branch may not match the latest release.
+# Immich v4 production example for Unraid. Fresh installs or verified migrated databases only.
+# Existing installs: read PostgreSQL-Migration.md before replacing any mounts or images.
+# Review upstream release compose: https://github.com/immich-app/immich/releases/latest/download/docker-compose.yml
 
 name: immich
 
 services:
   immich-server:
     container_name: immich_server
-    image: ghcr.io/immich-app/immich-server:${IMMICH_VERSION:-release}
+    image: ghcr.io/immich-app/immich-server:${IMMICH_VERSION:-v4}
     # extends:
     #   file: hwaccel.transcoding.yml
     #   service: cpu
     volumes:
-      - immich-photos:/usr/src/app/upload
+      - ${UPLOAD_LOCATION:?Set UPLOAD_LOCATION}:/data
+      - ${SERVER_CACHE_LOCATION:?Set SERVER_CACHE_LOCATION}:/cache
       - /etc/localtime:/etc/localtime:ro
     env_file:
       - .env
     ports:
       - '2283:2283'
     depends_on:
-      - redis
-      - database
+      redis:
+        condition: service_healthy
+      database:
+        condition: service_healthy
     restart: always
     healthcheck:
       disable: false
     networks:
       immich-net:
         ipv4_address: 172.19.0.10
+    logging:
+      driver: local
+      options:
+        max-size: '10m'
+        max-file: '3'
     labels:
+      com.centurylinklabs.watchtower.enable: 'false'
       net.unraid.docker.icon: 'https://raw.githubusercontent.com/imagegenius/templates/main/unraid/img/immich.png'
       net.unraid.docker.webui: http://[IP]:[PORT:2283]
       folder.view: immich
@@ -96,9 +105,9 @@ services:
 
   immich-machine-learning:
     container_name: immich_machine_learning
-    image: ghcr.io/immich-app/immich-machine-learning:${IMMICH_VERSION:-release}
+    image: ghcr.io/immich-app/immich-machine-learning:${IMMICH_VERSION:-v4}
     volumes:
-      - model-cache:/cache
+      - ${ML_CACHE_LOCATION:?Set ML_CACHE_LOCATION}:/cache
     env_file:
       - .env
     restart: always
@@ -107,42 +116,74 @@ services:
     networks:
       immich-net:
         ipv4_address: 172.19.0.11
+    logging:
+      driver: local
+      options:
+        max-size: '10m'
+        max-file: '3'
     labels:
+      com.centurylinklabs.watchtower.enable: 'false'
       net.unraid.docker.icon: 'https://raw.githubusercontent.com/imagegenius/templates/main/unraid/img/immich.png'
       folder.view: immich
       net.unraid.docker.managed: 'composeman'
 
   redis:
     container_name: immich_redis
-    image: docker.io/valkey/valkey:8-bookworm@sha256:ff21bc0f8194dc9c105b769aeabf9585fea6a8ed649c0781caeac5cb3c247884
+    image: docker.io/valkey/valkey:9@sha256:1789cb9924bde095461d6d1f4543deefa5929aaff7808a86f4b8f0f275a60b91
     volumes:
-      - redis-data:/data
+      - ${REDIS_DATA_LOCATION:?Set REDIS_DATA_LOCATION}:/data
     healthcheck:
-      test: redis-cli ping || exit 1
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG || exit 1"]
     restart: always
     networks:
       immich-net:
         ipv4_address: 172.19.0.12
+    logging:
+      driver: local
+      options:
+        max-size: '10m'
+        max-file: '3'
     labels:
+      com.centurylinklabs.watchtower.enable: 'false'
       net.unraid.docker.icon: 'https://raw.githubusercontent.com/A75G/docker-templates/master/templates/icons/redis.png'
       folder.view: immich
       net.unraid.docker.managed: 'composeman'
 
   database:
     container_name: immich_postgres
-    image: ghcr.io/immich-app/postgres:16-vectorchord0.3.0-pgvectors0.3.0
+    image: ghcr.io/immich-app/postgres:19-vectorchord1.5.0
+    shm_size: 128m
     environment:
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set the existing or new database password}
       POSTGRES_USER: ${DB_USERNAME}
       POSTGRES_DB: ${DB_DATABASE_NAME}
       POSTGRES_INITDB_ARGS: '--data-checksums'
+      DB_STORAGE_TYPE: ${DB_STORAGE_TYPE:-SSD}
+      # Do not force PGDATA to the old cluster root.
     volumes:
-      - postgres-data:/var/lib/postgresql/data
+      - type: bind
+        source: ${DB_PARENT_LOCATION:?Set DB_PARENT_LOCATION}
+        target: /var/lib/postgresql
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${DB_DATA_LOCATION:?Set DB_DATA_LOCATION}
+        target: /var/lib/postgresql/data
+        bind:
+          create_host_path: false
     restart: always
+    healthcheck:
+      disable: false
     networks:
       immich-net:
         ipv4_address: 172.19.0.13
+    logging:
+      driver: local
+      options:
+        max-size: '10m'
+        max-file: '3'
     labels:
+      com.centurylinklabs.watchtower.enable: 'false'
       net.unraid.docker.icon: 'https://raw.githubusercontent.com/A75G/docker-templates/master/templates/icons/postgres.png'
       folder.view: immich
       net.unraid.docker.managed: 'composeman'
@@ -154,35 +195,6 @@ networks:
       config:
         - subnet: 172.19.0.0/16
           gateway: 172.19.0.1
-
-volumes:
-  model-cache:
-    driver: local
-    driver_opts:
-      type: none
-      device: /mnt/user/appdata/immich/config
-      o: bind
-
-  immich-photos:
-    driver: local
-    driver_opts:
-      type: none
-      device: /mnt/user/appdata/immich/photos
-      o: bind
-
-  postgres-data:
-    driver: local
-    driver_opts:
-      type: none
-      device: /mnt/user/appdata/immich/database/postgres
-      o: bind
-
-  redis-data:
-    driver: local
-    driver_opts:
-      type: none
-      device: /mnt/user/appdata/immich/database/redis
-      o: bind
 ```
 
 3. **Save Changes**
@@ -203,31 +215,41 @@ volumes:
 
 ![Env file editor](https://bmartino1.weebly.com/files/theme/envcomposefile.webp)
 
-2. Paste from [example.env](https://github.com/immich-app/immich/blob/main/docker/example.env), then update values.
+2. Paste the example below, then update storage paths, timezone and credentials. Replace `Change_Me_Password` for a fresh install; for an existing database retain the real password. Do not publish your filled-in .env. `IMMICH_VERSION=v4` stays within the v4 major release. Verify the subnet does not overlap any existing Docker or LAN network.
 
 **Source file**: [.env on GitHub](https://raw.githubusercontent.com/bmartino1/unraid-docker-templates/refs/heads/main/Guides/Compose/Immich/.env)
 
 ```env
-# Documentation for all supported env variables:
-# https://immich.app/docs/install/environment-variables
+# Immich v4 — Unraid example. Replace placeholders locally; never commit your secrets.
+# https://docs.immich.app/install/environment-variables/
+TZ=America/Chicago
+IMMICH_VERSION=v4
 
-# The location where uploaded files are stored (see compose bind mount)
-# UPLOAD_LOCATION=./library  # (handled by compose: /usr/src/app/upload)
+# Example paths: choose your actual local pool (cache is only an example).
+# Existing installs: inspect existing mounts; do NOT point at an empty new directory.
+UPLOAD_LOCATION=/mnt/user/appdata/immich/photos
+DB_DATA_LOCATION=/mnt/cache/appdata/immich/database/postgres
+DB_PARENT_LOCATION=/mnt/cache/appdata/immich/database/postgres-parent
+REDIS_DATA_LOCATION=/mnt/cache/appdata/immich/database/redis
+ML_CACHE_LOCATION=/mnt/cache/appdata/immich/config
+SERVER_CACHE_LOCATION=/mnt/cache/appdata/immich/server-cache
 
-# Database files location (handled by compose; network shares not supported for DB)
-# DB_DATA_LOCATION=./postgres
-
-# To set a timezone, uncomment and choose a TZ from:
-# https://en.wikipedia.org/wiki/List_of_tz_database_time_zones#List
-# TZ=America/Chicago
-
-# Immich version (pin to a specific version like "v1.71.0" if desired)
-IMMICH_VERSION=release
-
-# Postgres connection
-DB_PASSWORD=postgres
+DB_HOSTNAME=database
+DB_PORT=5432
 DB_USERNAME=postgres
 DB_DATABASE_NAME=immich
+DB_PASSWORD=Change_Me_Password
+DB_STORAGE_TYPE=SSD
+
+REDIS_HOSTNAME=redis
+REDIS_PORT=6379
+REDIS_DBINDEX=0
+# No Redis authentication in this private Compose network.
+# Do not uncomment REDIS_PASSWORD unless Valkey is configured to require it.
+
+# Migration only: source cluster for the legacy /data mount layout.
+# For other layouts read PostgreSQL-Migration.md before starting.
+PGDATAOLD=/var/lib/postgresql/data
 ```
 
 3. **Save Changes**
@@ -254,12 +276,12 @@ DB_DATABASE_NAME=immich
 
 ## Optional: Hardware Acceleration
 
-Download the extra compose files into the same folder as your stack, then uncomment the `extends` block(s) in your main compose.
+CPU is the default; no extra file is required for CPU-only use. For hardware acceleration, download the extra compose files from the same Immich release into your stack folder, select the correct service and matching ML image suffix. Confirm the GPU/driver compatibility first. The commands below use the tested v4.0.1 release tag; substitute your actual matching release.
 
 ```bash
 cd /mnt/user/appdata/immich && ls   # verify docker-compose.yml is present
-wget https://raw.githubusercontent.com/immich-app/immich/refs/heads/main/docker/hwaccel.ml.yml
-wget https://raw.githubusercontent.com/immich-app/immich/refs/heads/main/docker/hwaccel.transcoding.yml
+wget https://raw.githubusercontent.com/immich-app/immich/v4.0.1/docker/hwaccel.ml.yml
+wget https://raw.githubusercontent.com/immich-app/immich/v4.0.1/docker/hwaccel.transcoding.yml
 ```
 
 - [ML hardware acceleration docs](https://docs.immich.app/features/ml-hardware-acceleration)
@@ -267,3 +289,9 @@ wget https://raw.githubusercontent.com/immich-app/immich/refs/heads/main/docker/
 - [Remote ML quick start](https://docs.immich.app/guides/remote-machine-learning/)
 
 This may require adding additional device mappings and environment variables to pass the hardware into the needed containers.
+
+## PostgreSQL upgrades and standalone Community Apps
+
+See [PostgreSQL migration guide](PostgreSQL-Migration.md) for direct 14–18 → 19 upgrades, intermediate backup/restore, rollback, and Unraid CA templates. Use the normal PG19 image for fresh installs. Do not install the standalone database alongside this Compose stack unless intentionally configuring a separate database.
+
+The Compose example keeps the Unraid labels, network and existing application layout, updates Valkey to 9, adds the server cache and waits for database and Valkey health. Hardware options and resource limits should be adjusted for your own server. The official [Compose Builder](https://immich.app/docker-compose-builder) is an alternative.
