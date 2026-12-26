@@ -23,10 +23,12 @@ The [ComposeTemplates directory](ComposeTemplates) includes **standalone Unraid-
 | PlexDBRepair | [compose.yaml](ComposeTemplates/plexrepair/compose.yaml) |
 | RetroAssembly | [compose.yaml](ComposeTemplates/retroassembly/compose.yaml) |
 | SMB User Web Portal | [compose.yaml](ComposeTemplates/sambaweb/compose.yaml) |
-| Immich PostgreSQL 18 | [compose.yaml](ComposeTemplates/immich-postgress/compose.yaml) |
+| Immich PostgreSQL 18 (legacy) | [compose.yaml](ComposeTemplates/immich-postgress/compose.yaml) |
+| Immich v4 production stack | [docker-compose.yml](Guides/Compose/Immich/docker-compose.yml) |
+| Immich PostgreSQL migration | [guide](Guides/Compose/Immich/PostgreSQL-Migration.md) |
 | Immich Valkey | [compose.yaml](ComposeTemplates/immich-valkey/compose.yaml) |
 
-**Safety:** the original `templates/*.xml` files remain unchanged (read-only reference). Compose examples intentionally leave password fields empty where required; supply your own secrets before launching. The PostgreSQL example mirrors the XML's host network and current PostgreSQL 18 image and requires careful compatibility/migration checks. One-shot ClamAV/PlexDBRepair containers intentionally use `restart: 'no'`; PlexDBRepair's Docker socket is highly privileged. Refer to each upstream project for full operational requirements.
+**Safety:** existing CA XML templates remain unchanged; the new Immich migration and PG19 templates are separate. Compose examples intentionally leave password fields empty where required; supply your own secrets before launching. The PostgreSQL example mirrors the XML's host network and current PostgreSQL 18 image and requires careful compatibility/migration checks. One-shot ClamAV/PlexDBRepair containers intentionally use `restart: 'no'`; PlexDBRepair's Docker socket is highly privileged. Refer to each upstream project for full operational requirements.
 
 # Unraid Templates
 
@@ -146,8 +148,8 @@ Scan and access your files directly from your disk. Use Clamdscan over Clamscan 
 
 **Postgress_Immich**
 
-Docker image for Immich running Postgres v14 using the new Vector Chord plugin.  
-Immich is migrating from the deprecated `tensorchord/pgvecto-rs` to a maintained alternative.
+Immich PostgreSQL templates: the existing PostgreSQL 18 template is retained; PostgreSQL 19 production and a temporary migration template are available separately.  
+Immich uses VectorChord. The official v4 migration image supports PostgreSQL 14–18 to 19. Read the guide before changing the major version.
 
 **Application Name:** Postgres  
 **Application Site:** https://www.postgresql.org/support/
@@ -159,6 +161,15 @@ Immich is migrating from the deprecated `tensorchord/pgvecto-rs` to a maintained
 **[`^back to top^`](#unraid-templates)**
 
 ---
+
+
+
+> **Legacy PostgreSQL 18 template:** retained unchanged so existing CA users are not automatically moved to PostgreSQL 19. For a major upgrade, use the migration guide and separate templates below.
+
+- [Immich v4 Compose guide](Guides/Compose/Immich/ImmichReadme.md)
+- [PostgreSQL migration and recovery](Guides/Compose/Immich/PostgreSQL-Migration.md)
+- [PG19 production CA XML](templates/immich-postgress-19.xml)
+- [PG14–18 → 19 migration CA XML](templates/immich-postgress-migration.xml)
 
 # Redis_Valkey
 

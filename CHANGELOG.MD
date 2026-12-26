@@ -2,6 +2,11 @@
 
 All major changes to this project will be documented here.
 
+## 2026-12-26
+- Updated Immich Compose guide to v4, PostgreSQL 19 / VectorChord 1.5.0 and Valkey 9; added server cache and dependency health checks.
+- Added temporary Compose and CA migration examples for PostgreSQL 14–18 → 19; documented local pool paths, backup, verification, rollback and intermediate logical migration options.
+- Added separate PG19 production CA template; preserved the legacy PG18 and standalone Valkey templates to avoid automatic major upgrades.
+
 ## 2026-11-29
 - Updated Samba template to a GHCR Docker image for GitHub Workflows automations for CVE updates to Python and samba.
 
