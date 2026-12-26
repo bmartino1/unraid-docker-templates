@@ -14,7 +14,12 @@ How to install [Immich](https://immich.app/) v4 on Unraid via the Docker Compose
 ## 1) Prerequisites
 
 - **Compose.Manager** plugin installed via Community Apps.
-- **Official docs**:
+- **Official docs and configuration tools**:
+  - [Immich Docker Compose Builder](https://immich.app/docker-compose-builder) — select v4 and your preferred hardware settings; compare with the Unraid named-volume example below rather than overwriting an existing deployment.
+  - [Environment variable documentation](https://docs.immich.app/install/environment-variables/)
+  - [v4 migration / breaking changes](https://immich.app/blog/v4-migration)
+  - [Backup and restore](https://docs.immich.app/administration/backup-and-restore/)
+  - [PostgreSQL image tags](https://github.com/immich-app/base-images/pkgs/container/postgres/versions)
   - [Immich Unraid Install](https://docs.immich.app/install/unraid)
   - [Immich Docker Compose](https://immich.app/docs/install/docker-compose/)
   - [docker-compose.yml (latest release)](https://github.com/immich-app/immich/releases/latest/download/docker-compose.yml)
@@ -28,11 +33,11 @@ Create these ahead of time for stack + data paths:
 
 ```bash
 # Fresh installation example ONLY. Choose your actual pool name and paths first.
-mkdir -p /mnt/user/appdata/immich/photos
-mkdir -p /mnt/cache/appdata/immich/{config,server-cache,database/postgres,database/postgres-parent,database/redis}
+mkdir -p /mnt/user/appdata/immich/{photos,config,server-cache,database/redis}
+mkdir -p /mnt/cache/appdata/immich/database/{postgres,postgres-parent}
 ```
 
-Database storage must be a direct local Linux filesystem path; `/mnt/user` may be FUSE and rejected. `cache` is an example pool name. Configure the appdata share to stay on the selected pool. Existing installations must preserve and verify their actual data locations (including named volume backing paths); do not create fresh directories in place of old data. The separate PostgreSQL parent directory prevents an anonymous volume for this legacy bind layout.
+All storage defaults assume an SSD pool. Configure the `appdata` user share to remain on your SSD pool (no mover to array); `cache` is an example pool name, not a requirement. The four original named volumes are preserved and two are added for the server cache and PostgreSQL parent directory. Scroll to the bottom of either Compose file to see all host-backed volumes, and change their `device` settings via `.env`. The non-database share paths retain the familiar `/mnt/user/appdata/immich` layout; PostgreSQL uses direct pool paths because FUSE user shares may be rejected by the database image. Named bind-backed volumes do not bypass this filesystem check. The parent volume prevents an anonymous volume for the legacy `/data` layout. Existing installs must verify their actual backing paths; do not create empty replacements for their data.
 
 ---
 
@@ -54,7 +59,7 @@ Database storage must be a direct local Linux filesystem path; `/mnt/user` may b
 ![Edit Stack button](https://bmartino1.weebly.com/files/theme/EditStackButton.webp)
 ![Compose file editor](https://bmartino1.weebly.com/files/theme/composefile.webp)
 
-2. Paste the `docker-compose.yml` below and adjust paths for your environment.
+2. Paste the `docker-compose.yml` below. Scroll to the final `volumes:` section for the storage mappings. Set their host paths in `.env`, not the service-level container mounts. Existing volume driver options do not change just by editing `.env`; see the migration guide before changing them.
 
 **Source file**: [docker-compose.yml on GitHub](https://raw.githubusercontent.com/bmartino1/unraid-docker-templates/refs/heads/main/Guides/Compose/Immich/docker-compose.yml)
 
@@ -65,6 +70,9 @@ Database storage must be a direct local Linux filesystem path; `/mnt/user` may b
 
 name: immich
 
+# STORAGE: see the named volumes at the bottom of this file.
+# Set their host paths in .env; keep the container mount targets unchanged.
+
 services:
   immich-server:
     container_name: immich_server
@@ -73,8 +81,8 @@ services:
     #   file: hwaccel.transcoding.yml
     #   service: cpu
     volumes:
-      - ${UPLOAD_LOCATION:?Set UPLOAD_LOCATION}:/data
-      - ${SERVER_CACHE_LOCATION:?Set SERVER_CACHE_LOCATION}:/cache
+      - immich-photos:/data
+      - server-cache:/cache
       - /etc/localtime:/etc/localtime:ro
     env_file:
       - .env
@@ -107,7 +115,7 @@ services:
     container_name: immich_machine_learning
     image: ghcr.io/immich-app/immich-machine-learning:${IMMICH_VERSION:-v4}
     volumes:
-      - ${ML_CACHE_LOCATION:?Set ML_CACHE_LOCATION}:/cache
+      - model-cache:/cache
     env_file:
       - .env
     restart: always
@@ -131,7 +139,7 @@ services:
     container_name: immich_redis
     image: docker.io/valkey/valkey:9@sha256:1789cb9924bde095461d6d1f4543deefa5929aaff7808a86f4b8f0f275a60b91
     volumes:
-      - ${REDIS_DATA_LOCATION:?Set REDIS_DATA_LOCATION}:/data
+      - redis-data:/data
     healthcheck:
       test: ["CMD-SHELL", "redis-cli ping | grep -q PONG || exit 1"]
     restart: always
@@ -161,16 +169,9 @@ services:
       DB_STORAGE_TYPE: ${DB_STORAGE_TYPE:-SSD}
       # Do not force PGDATA to the old cluster root.
     volumes:
-      - type: bind
-        source: ${DB_PARENT_LOCATION:?Set DB_PARENT_LOCATION}
-        target: /var/lib/postgresql
-        bind:
-          create_host_path: false
-      - type: bind
-        source: ${DB_DATA_LOCATION:?Set DB_DATA_LOCATION}
-        target: /var/lib/postgresql/data
-        bind:
-          create_host_path: false
+      # Legacy-compatible layout: both database clusters live in postgres-data.
+      - postgres-parent:/var/lib/postgresql
+      - postgres-data:/var/lib/postgresql/data
     restart: always
     healthcheck:
       disable: false
@@ -195,6 +196,53 @@ networks:
       config:
         - subnet: 172.19.0.0/16
           gateway: 172.19.0.1
+
+# Persistent storage: change the host directories in .env, not the service mounts.
+# These local named volumes bind to your Unraid shares / local pool directories.
+# Pre-create and verify the directories. Existing named volumes retain their original
+# driver options; see PostgreSQL-Migration.md BEFORE changing a backing path.
+volumes:
+  model-cache:
+    driver: local
+    driver_opts:
+      type: none
+      device: ${ML_CACHE_LOCATION:?Set ML_CACHE_LOCATION in .env}
+      o: bind
+
+  immich-photos:
+    driver: local
+    driver_opts:
+      type: none
+      device: ${UPLOAD_LOCATION:?Set UPLOAD_LOCATION in .env}
+      o: bind
+
+  postgres-data:
+    driver: local
+    driver_opts:
+      type: none
+      device: ${DB_DATA_LOCATION:?Set DB_DATA_LOCATION in .env}
+      o: bind
+
+  redis-data:
+    driver: local
+    driver_opts:
+      type: none
+      device: ${REDIS_DATA_LOCATION:?Set REDIS_DATA_LOCATION in .env}
+      o: bind
+
+  server-cache:
+    driver: local
+    driver_opts:
+      type: none
+      device: ${SERVER_CACHE_LOCATION:?Set SERVER_CACHE_LOCATION in .env}
+      o: bind
+
+  postgres-parent:
+    driver: local
+    driver_opts:
+      type: none
+      device: ${DB_PARENT_LOCATION:?Set DB_PARENT_LOCATION in .env}
+      o: bind
 ```
 
 3. **Save Changes**
@@ -225,20 +273,25 @@ networks:
 TZ=America/Chicago
 IMMICH_VERSION=v4
 
-# Example paths: choose your actual local pool (cache is only an example).
-# Existing installs: inspect existing mounts; do NOT point at an empty new directory.
+# --- Persistent storage: SSD defaults ---
+# All paths feed the named-volume definitions at the bottom of both Compose files.
+# /mnt/user is the familiar Unraid share path; configure that share to stay on SSD.
+# PostgreSQL MUST use a verified direct local filesystem path (not FUSE/SMB/NFS).
+# cache is an example SSD pool name; change it to the actual pool on your server.
+# Existing installs: inspect existing named volume devices before changing any path.
 UPLOAD_LOCATION=/mnt/user/appdata/immich/photos
 DB_DATA_LOCATION=/mnt/cache/appdata/immich/database/postgres
 DB_PARENT_LOCATION=/mnt/cache/appdata/immich/database/postgres-parent
-REDIS_DATA_LOCATION=/mnt/cache/appdata/immich/database/redis
-ML_CACHE_LOCATION=/mnt/cache/appdata/immich/config
-SERVER_CACHE_LOCATION=/mnt/cache/appdata/immich/server-cache
+REDIS_DATA_LOCATION=/mnt/user/appdata/immich/database/redis
+ML_CACHE_LOCATION=/mnt/user/appdata/immich/config
+SERVER_CACHE_LOCATION=/mnt/user/appdata/immich/server-cache
 
 DB_HOSTNAME=database
 DB_PORT=5432
 DB_USERNAME=postgres
 DB_DATABASE_NAME=immich
 DB_PASSWORD=Change_Me_Password
+# Database storage tuning: SSD (default) or HDD; does not move data.
 DB_STORAGE_TYPE=SSD
 
 REDIS_HOSTNAME=redis
@@ -294,4 +347,4 @@ This may require adding additional device mappings and environment variables to 
 
 See [PostgreSQL migration guide](PostgreSQL-Migration.md) for direct 14–18 → 19 upgrades, intermediate backup/restore, rollback, and Unraid CA templates. Use the normal PG19 image for fresh installs. Do not install the standalone database alongside this Compose stack unless intentionally configuring a separate database.
 
-The Compose example keeps the Unraid labels, network and existing application layout, updates Valkey to 9, adds the server cache and waits for database and Valkey health. Hardware options and resource limits should be adjusted for your own server. The official [Compose Builder](https://immich.app/docker-compose-builder) is an alternative.
+The Compose example keeps the Unraid labels, network and existing application layout, updates Valkey to 9, adds the server cache and waits for database and Valkey health. Hardware options and resource limits should be adjusted for your own server. The official [Compose Builder](https://immich.app/docker-compose-builder) is an alternative. The Compose examples implement the full stack; the CA migration template is for a standalone database, not an extra service to add to this stack. The production CA template is a standalone PG19 option.
