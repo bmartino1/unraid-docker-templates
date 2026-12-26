@@ -25,10 +25,10 @@ The [ComposeTemplates directory](ComposeTemplates) includes **standalone Unraid-
 | SMB User Web Portal | [compose.yaml](ComposeTemplates/sambaweb/compose.yaml) |
 | Immich PostgreSQL 18 (legacy) | [compose.yaml](ComposeTemplates/immich-postgress/compose.yaml) |
 | Immich v4 production stack | [docker-compose.yml](Guides/Compose/Immich/docker-compose.yml) |
-| Immich PostgreSQL migration | [guide](Guides/Compose/Immich/PostgreSQL-Migration.md) |
+| Immich PostgreSQL migration | [docker-compose.migration.yml](Guides/Compose/Immich/docker-compose.migration.yml) · [guide](Guides/Compose/Immich/PostgreSQL-Migration.md) |
 | Immich Valkey | [compose.yaml](ComposeTemplates/immich-valkey/compose.yaml) |
 
-**Safety:** existing CA XML templates remain unchanged; the new Immich migration and PG19 templates are separate. Compose examples intentionally leave password fields empty where required; supply your own secrets before launching. The PostgreSQL example mirrors the XML's host network and current PostgreSQL 18 image and requires careful compatibility/migration checks. One-shot ClamAV/PlexDBRepair containers intentionally use `restart: 'no'`; PlexDBRepair's Docker socket is highly privileged. Refer to each upstream project for full operational requirements.
+**Safety:** existing CA XML templates remain unchanged; the new Immich migration and PG19 templates are separate. The full Immich v4 stack in Guides/Compose/Immich uses a separate [.env example](Guides/Compose/Immich/.env) and direct host bind mounts; it is not a standalone ComposeTemplates example. Do not install a standalone CA database alongside the full stack unless intentionally configuring an external database. Compose examples intentionally leave password fields empty where required; supply your own secrets before launching. The PostgreSQL example mirrors the XML's host network and current PostgreSQL 18 image and requires careful compatibility/migration checks. One-shot ClamAV/PlexDBRepair containers intentionally use `restart: 'no'`; PlexDBRepair's Docker socket is highly privileged. Refer to each upstream project for full operational requirements.
 
 # Unraid Templates
 
@@ -41,7 +41,9 @@ The [ComposeTemplates directory](ComposeTemplates) includes **standalone Unraid-
 
 ## ⚠️ Keep in CA (Limited Support)
 - [ClamAV-clamdscan](#clamav-clamdscan)
-- [Postgress](#Postgress_Immich) 
+- [Immich PostgreSQL 18 (legacy)](#postgress_immich)
+- [Immich PostgreSQL 19](#immich_postgresql_19)
+- [Immich PostgreSQL Migration (14–18 → 19)](#immich_postgresql_migration)
 - [Valkey Redis Immich](#Redis_Valkey)
 - [PlexDBRepair](#PlexDBRepair)
 - [RetroAssembly](#retroassembly)
@@ -141,35 +143,67 @@ Scan and access your files directly from your disk. Use Clamdscan over Clamscan 
 ---
 
 # Postgress_Immich
- 
+
 <img src="https://raw.githubusercontent.com/bmartino1/unraid-docker-templates/refs/heads/main/images/postgresql-immich-logo.png" width="64" height="64">
 
-* see Immich guides https://bmartino1.weebly.com/guides.html
+**Immich_PostgreSQL (PostgreSQL 18)**
 
-**Postgress_Immich**
+Existing PostgreSQL 18 / VectorChord template, retained unchanged for current users under limited support. Do not replace its image with a new major version without a verified backup and migration. See the Immich guides at https://bmartino1.weebly.com/guides.html.
 
-Immich PostgreSQL templates: the existing PostgreSQL 18 template is retained; PostgreSQL 19 production and a temporary migration template are available separately.  
-Immich uses VectorChord. The official v4 migration image supports PostgreSQL 14–18 to 19. Read the guide before changing the major version.
-
-**Application Name:** Postgres  
-**Application Site:** https://www.postgresql.org/support/
-
+**Application Name:** Immich_PostgreSQL (PostgreSQL 18)  
+**Application Site:** https://www.postgresql.org/support/  
 **Images Repository:** https://github.com/immich-app/base-images/pkgs/container/postgres  
-**Docker Repository:** https://github.com/immich-app/immich/releases/tag/v1.133.0  
+**Docker Repository:** `ghcr.io/immich-app/postgres:18-vectorchord1.1.1-pgvector0.8.5`  
+**Upstream Project:** https://github.com/immich-app/base-images  
 **Unraid Support Forum:** https://forums.unraid.net/topic/146106-immich-docker-self-hosted-google-photos-setup  
+**CA Template:** [immich-postgress.xml](templates/immich-postgress.xml)  
+**Additional Support Documentation:** [PostgreSQL migration and recovery](Guides/Compose/Immich/PostgreSQL-Migration.md) · [Immich v4 Compose guide](Guides/Compose/Immich/ImmichReadme.md)  
 
 **[`^back to top^`](#unraid-templates)**
 
 ---
 
+# Immich_PostgreSQL_19
 
+<img src="https://raw.githubusercontent.com/bmartino1/unraid-docker-templates/refs/heads/main/images/postgresql-immich-logo.png" width="64" height="64">
 
-> **Legacy PostgreSQL 18 template:** retained unchanged so existing CA users are not automatically moved to PostgreSQL 19. For a major upgrade, use the migration guide and separate templates below.
+**Immich_PostgreSQL_19**
 
-- [Immich v4 Compose guide](Guides/Compose/Immich/ImmichReadme.md)
-- [PostgreSQL migration and recovery](Guides/Compose/Immich/PostgreSQL-Migration.md)
-- [PG19 production CA XML](templates/immich-postgress-19.xml)
-- [PG14–18 → 19 migration CA XML](templates/immich-postgress-migration.xml)
+PostgreSQL 19 with VectorChord 1.5.0 for new standalone Immich databases or verified migrated clusters. Choose the correct local pool, data directory, network and credentials. This is not an in-place major-version migrator. Limited support: upstream maintains the image.
+
+**Application Name:** Immich_PostgreSQL_19  
+**Application Site:** https://www.postgresql.org/support/  
+**Images Repository:** https://github.com/immich-app/base-images/pkgs/container/postgres  
+**Docker Repository:** `ghcr.io/immich-app/postgres:19-vectorchord1.5.0`  
+**Upstream Project:** https://github.com/immich-app/base-images  
+**Unraid Support Forum:** https://forums.unraid.net/topic/146106-immich-docker-self-hosted-google-photos-setup  
+**CA Template:** [immich-postgress-19.xml](templates/immich-postgress-19.xml)  
+**Additional Support Documentation:** [PostgreSQL migration and recovery](Guides/Compose/Immich/PostgreSQL-Migration.md) · [Immich v4 Compose guide](Guides/Compose/Immich/ImmichReadme.md)  
+
+**[`^back to top^`](#unraid-templates)**
+
+---
+
+# Immich_PostgreSQL_Migration
+
+<img src="https://raw.githubusercontent.com/bmartino1/unraid-docker-templates/refs/heads/main/images/postgresql-immich-logo.png" width="64" height="64">
+
+**Immich_PostgreSQL_Migration**
+
+Temporary, offline migration utility using the official Immich upgrade image. Supports PostgreSQL 14, 15, 16, 17 and 18 to 19. Stop Immich and the old database, disable automatic updates and autostart, and verify independent backups before use. After migration switch to the normal PG19 image and preserve the migrated storage. Not for new installations. Limited support: only PG18 to PG19 was tested by the maintainer; other source majors are supported upstream.
+
+**Application Name:** Immich_PostgreSQL_Migration  
+**Application Site:** https://www.postgresql.org/support/  
+**Images Repository:** https://github.com/immich-app/base-images/pkgs/container/postgres  
+**Docker Repository:** `ghcr.io/immich-app/postgres:19-vectorchord1.5.0-upgrade`  
+**Upstream Project:** https://github.com/immich-app/base-images  
+**Unraid Support Forum:** https://forums.unraid.net/topic/146106-immich-docker-self-hosted-google-photos-setup  
+**CA Template:** [immich-postgress-migration.xml](templates/immich-postgress-migration.xml)  
+**Additional Support Documentation:** [PostgreSQL migration and recovery](Guides/Compose/Immich/PostgreSQL-Migration.md) · [Immich v4 Compose guide](Guides/Compose/Immich/ImmichReadme.md)  
+
+**[`^back to top^`](#unraid-templates)**
+
+---
 
 # Redis_Valkey
 
