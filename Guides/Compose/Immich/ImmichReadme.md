@@ -1,6 +1,12 @@
 # Immich v4 on Unraid — Docker Compose Setup
 
-How to install [Immich](https://immich.app/) v4 on Unraid via the Docker Compose plugin. Updated December 26, 2026.
+How to install [Immich](https://immich.app/) v4 on Unraid via the Docker Compose plugin. Updated December 27, 2026.
+
+These files are informational deployment examples from personal testing, not a commitment to ongoing maintenance, compatibility testing or individual support. Adapt them to your own installation and consult upstream documentation. The local test was PG18 → PG19 with Immich v4.0.1 on December 26, 2026; other environments are not verified here.
+
+Immich v4 was released December 17, 2026. Existing v3 installations can still work with v4 mobile clients. PostgreSQL 19 is recommended, not required for v4; an application upgrade and a database major-version migration are separate decisions. Immich does not backport patches to earlier releases and recommends the latest stable version. Check upstream release notes and security advisories; do not treat v3 compatibility as an ongoing security-support guarantee. See [v4 migration](https://immich.app/blog/v4-migration) and [versioning policy](https://docs.immich.app/install/upgrading/).
+
+[Public Guides index](https://bmartino1.weebly.com/guides.html) · [Immich Compose walkthrough](https://bmartino1.weebly.com/immich-on-unraid-docker-compose-guide.html) · [Immich CA walkthrough](https://bmartino1.weebly.com/immich-on-unraid-ca-docker.html). These walkthroughs are examples, not universal migration instructions.
 
 > [!IMPORTANT]
 > Existing installations must read [PostgreSQL-Migration.md](PostgreSQL-Migration.md) before changing images or mounts. The production example is for fresh installations or a verified PG19 migration. Do not deploy it over an older database. For migration use [docker-compose.migration.yml](docker-compose.migration.yml) after checking your exact existing paths and credentials.
@@ -250,6 +256,10 @@ SERVER_CACHE_LOCATION=/mnt/user/appdata/immich/server-cache
 
 DB_HOSTNAME=database
 DB_PORT=5432
+# For a standard fresh install, the application and bootstrap role are the same.
+# Existing installs: retain the application login; the migrator may need a different
+# bootstrap role (OID 10). See PostgreSQL-Migration.md before changing credentials.
+# Do not put separate administrator credentials in this shared application env file.
 DB_USERNAME=postgres
 DB_DATABASE_NAME=immich
 DB_PASSWORD=Change_Me_Password

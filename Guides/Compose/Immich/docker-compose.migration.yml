@@ -104,6 +104,8 @@ services:
     shm_size: 128m
     environment:
       POSTGRES_PASSWORD: ${DB_PASSWORD:?Set the existing or new database password}
+      # pg_upgrade requires the original bootstrap role (OID 10), not just a superuser.
+      # If separate from the application login, use the local override in PostgreSQL-Migration.md.
       POSTGRES_USER: ${DB_USERNAME}
       POSTGRES_DB: ${DB_DATABASE_NAME}
       POSTGRES_INITDB_ARGS: '--data-checksums'

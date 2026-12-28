@@ -13,7 +13,7 @@
 &#13;
 Template support: https://forums.unraid.net/topic/198948-support-bmartino1-ca-docker-repository/&#13;
 &#13;
-Use a direct local Linux filesystem pool path, not an unverified /mnt/user FUSE path or network share. Do not override PGDATA with the old cluster root. Existing passwords are not changed by editing POSTGRES_PASSWORD. The separate parent path prevents an unused anonymous Docker volume; do not put the active database there for this legacy-compatible layout. See the migration guide before starting: https://github.com/bmartino1/unraid-docker-templates/blob/main/Guides/Compose/Immich/PostgreSQL-Migration.md</Overview>
+Use a direct local Linux filesystem pool path, not an unverified /mnt/user FUSE path or network share. Do not override PGDATA with the old cluster root. Existing passwords are not changed by editing POSTGRES_PASSWORD. The separate parent path prevents an unused anonymous Docker volume; do not put the active database there for this legacy-compatible layout. Informational example from personal testing; no ongoing maintenance or individual support commitment. See the migration guide before starting: https://github.com/bmartino1/unraid-docker-templates/blob/main/Guides/Compose/Immich/PostgreSQL-Migration.md</Overview>
   <ReadMe>https://github.com/bmartino1/unraid-docker-templates/blob/main/Guides/Compose/Immich/PostgreSQL-Migration.md</ReadMe>
   <ExtraSearchTerms>Immich Postgres PostgreSQL pg_upgrade migration database upgrade pg14 pg15 pg16 pg17 pg18 pg19 VectorChord</ExtraSearchTerms>
   <Category>Productivity: Network:Management Network:Other</Category>
@@ -27,8 +27,8 @@ Use a direct local Linux filesystem pool path, not an unverified /mnt/user FUSE 
   <DonateText/>
   <DonateLink/>
   <Requires>Existing compatible Immich PostgreSQL 14-18 database, verified backup, all database clients stopped, local storage and manual migration review. Not a new installation. https://immich.app/blog/v4-migration</Requires>
-  <Config Name="POSTGRES_PASSWORD" Target="POSTGRES_PASSWORD" Default="" Mode="" Description="Enter the existing database superuser password. Do not change it for migration." Type="Variable" Display="always" Required="true" Mask="true"></Config>
-  <Config Name="POSTGRES_USER" Target="POSTGRES_USER" Default="postgres" Mode="" Description="Existing database superuser for migration; initial user for fresh installation." Type="Variable" Display="always" Required="true" Mask="false">postgres</Config>
+  <Config Name="POSTGRES_PASSWORD" Target="POSTGRES_PASSWORD" Default="" Mode="" Description="Enter the existing password for the verified bootstrap role (OID 10). Do not change it for migration." Type="Variable" Display="always" Required="true" Mask="true"></Config>
+  <Config Name="POSTGRES_USER" Target="POSTGRES_USER" Default="postgres" Mode="" Description="Verified original PostgreSQL bootstrap role (OID 10). A later-created superuser or Immich application role may not qualify. Not for fresh installs." Type="Variable" Display="always" Required="true" Mask="false">postgres</Config>
   <Config Name="POSTGRES_DB" Target="POSTGRES_DB" Default="immich" Mode="" Description="Existing Immich database name." Type="Variable" Display="always" Required="true" Mask="false">immich</Config>
   <Config Name="Database Storage Path (Appdata)" Target="/var/lib/postgresql/data" Default="" Mode="rw" Description="REQUIRED: existing verified local pool directory containing the old cluster. No default to prevent accidental initialization. Legacy /data layout only." Type="Path" Display="always" Required="true" Mask="false"></Config>
   <Config Name="Source cluster (PGDATAOLD)" Target="PGDATAOLD" Default="/var/lib/postgresql/data" Mode="" Description="Exact old cluster path inside the container containing PG_VERSION. Keep old and new clusters on the same mount. Do not set PGDATA to this value." Type="Variable" Display="always" Required="true" Mask="false">/var/lib/postgresql/data</Config>

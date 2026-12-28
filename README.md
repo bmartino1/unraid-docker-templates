@@ -169,7 +169,7 @@ Existing PostgreSQL 18 / VectorChord template, retained unchanged for current us
 
 **Immich_PostgreSQL_19**
 
-PostgreSQL 19 with VectorChord 1.5.0 for new standalone Immich databases or verified migrated clusters. Choose the correct local pool, data directory, network and credentials. This is not an in-place major-version migrator. Limited support: upstream maintains the image.
+PostgreSQL 19 with VectorChord 1.5.0 for new standalone Immich databases or verified migrated clusters. PostgreSQL 19 is optional for Immich v4. These files are informational deployment examples from personal testing, not a commitment to ongoing maintenance, compatibility testing or individual support. Adapt them to your own installation and consult upstream documentation. The local test was PG18 → PG19 with Immich v4.0.1 on December 26, 2026; other environments are not verified here. Public walkthroughs: [Guides](https://bmartino1.weebly.com/guides.html). Choose the correct local pool, data directory, network and credentials. This is not an in-place major-version migrator. Limited support: upstream maintains the image.
 
 **Application Name:** Immich_PostgreSQL_19  
 **Application Site:** https://www.postgresql.org/support/  
@@ -190,7 +190,7 @@ PostgreSQL 19 with VectorChord 1.5.0 for new standalone Immich databases or veri
 
 **Immich_PostgreSQL_Migration**
 
-Temporary, offline migration utility using the official Immich upgrade image. Supports PostgreSQL 14, 15, 16, 17 and 18 to 19. Stop Immich and the old database, disable automatic updates and autostart, and verify independent backups before use. After migration switch to the normal PG19 image and preserve the migrated storage. Not for new installations. Limited support: only PG18 to PG19 was tested by the maintainer; other source majors are supported upstream.
+Temporary, offline migration utility using the official Immich upgrade image. Supports PostgreSQL 14, 15, 16, 17 and 18 to 19. Stop Immich and the old database, disable automatic updates and autostart, and verify independent backups before use. After migration switch to the normal PG19 image and preserve the migrated storage. Not for new installations. Informational example: only PG18 to PG19 was locally tested; other source majors are supported upstream. Before migrating, verify the original bootstrap role (OID 10), not merely an application account or later-created superuser. See the migration guide for the reported FUSE and install-user errors.
 
 **Application Name:** Immich_PostgreSQL_Migration  
 **Application Site:** https://www.postgresql.org/support/  
