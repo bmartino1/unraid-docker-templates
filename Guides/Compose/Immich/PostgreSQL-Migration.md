@@ -93,7 +93,7 @@ Verify the actual backing pool and cluster before changing the environment (exam
 ```bash
 findmnt -T /mnt/cache/appdata/postgres-immich-compose
 stat -f -c %T /mnt/cache/appdata/postgres-immich-compose
-find /mnt/cache/appdata/postgres-immich-compose -maxdepth 4 -name PG_VERSION -print -exec cat {} \\\;
+find /mnt/cache/appdata/postgres-immich-compose -maxdepth 4 -name PG_VERSION -print -exec cat {} \;
 ```
 
 Do not bypass the filesystem check with `IGNORE_DATABASE_FSTYPE=true`. A wrong or missing path can cause Docker short bind syntax to create an empty directory. Verify both database and parent mounts, the old cluster and `PGDATAOLD` before launch. Existing users should keep their real directory names and not copy fresh-install paths blindly. `.env` interpolation is not the cause; exported shell variables can override `.env` values. Run `docker compose -f docker-compose.migration.yml config --quiet` from the stack directory and inspect resolved database mounts locally with `docker compose -f docker-compose.migration.yml config database` (contains secrets: never post unredacted output).
